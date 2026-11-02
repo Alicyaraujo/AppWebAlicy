@@ -1,6 +1,6 @@
+
 using appWebAlicy.Configs;
 using AppWebAlicy.Model;
-using MySql.Data.MySqlClient;
 
 namespace appWebAlicy.DAO;
 
@@ -18,38 +18,30 @@ public class ProcessoDAO
         var processos = new List<Processo>();
 
         using var con = _conexao.GetConnection();
+
         const string sql = @"
-            SELECT id, numero_pro, data_pro, interessado_pro,
-                   assunto_pro, descricao_pro, situacao_pro
+            SELECT id, numero_pro, data_pro,
+                   interessado_pro, assunto_pro,
+                   descricao_pro, situacao_pro
             FROM processos
             ORDER BY data_pro DESC, id DESC";
 
-        using var comando = new MySqlCommand(sql, con);
-        using var reader = comando.ExecuteReader();
+        using var comando = con.CreateCommand();
+        comando.CommandText = sql;
 
-        while (reader.Read())
+        using var leitor = comando.ExecuteReader();
+
+        while (leitor.Read())
         {
             processos.Add(new Processo
             {
-                Id = reader.GetInt32("id"),
-                Numero = reader.IsDBNull(reader.GetOrdinal("numero_pro"))
-                    ? string.Empty
-                    : reader.GetString("numero_pro"),
-                Data = reader.IsDBNull(reader.GetOrdinal("data_pro"))
-                    ? null
-                    : DateOnly.FromDateTime(reader.GetDateTime("data_pro")),
-                Interessado = reader.IsDBNull(reader.GetOrdinal("interessado_pro"))
-                    ? string.Empty
-                    : reader.GetString("interessado_pro"),
-                Assunto = reader.IsDBNull(reader.GetOrdinal("assunto_pro"))
-                    ? string.Empty
-                    : reader.GetString("assunto_pro"),
-                Descricao = reader.IsDBNull(reader.GetOrdinal("descricao_pro"))
-                    ? string.Empty
-                    : reader.GetString("descricao_pro"),
-                Situacao = reader.IsDBNull(reader.GetOrdinal("situacao_pro"))
-                    ? "Aberto"
-                    : reader.GetString("situacao_pro")
+                Id = leitor.GetInt32("id"),
+                Numero = leitor.GetString("numero_pro"),
+                Data = DateOnly.FromDateTime(leitor.GetDateTime("data_pro")),
+                Interessado = leitor.GetString("interessado_pro"),
+                Assunto = leitor.GetString("assunto_pro"),
+                Descricao = DAOHelper.GetString(leitor, "descricao_pro"),
+                Situacao = leitor.GetString("situacao_pro")
             });
         }
 
@@ -58,25 +50,86 @@ public class ProcessoDAO
 
     public void Inserir(Processo processo)
     {
-        if (processo.Data is null)
-            throw new ArgumentException("A data do processo é obrigatória.");
-
         using var con = _conexao.GetConnection();
 
         const string sql = @"
             INSERT INTO processos
-                (numero_pro, data_pro, interessado_pro, assunto_pro, descricao_pro, situacao_pro)
+                (numero_pro, data_pro, interessado_pro,
+                 assunto_pro, descricao_pro, situacao_pro)
             VALUES
-                (@numero, @data, @interessado, @assunto, @descricao, @situacao)";
+                (@numero, @data, @interessado,
+                 @assunto, @descricao, @situacao)";
 
-        using var comando = new MySqlCommand(sql, con);
+        using var comando = con.CreateCommand();
+        comando.CommandText = sql;
 
         comando.Parameters.AddWithValue("@numero", processo.Numero);
-        comando.Parameters.AddWithValue("@data", processo.Data.Value.ToDateTime(TimeOnly.MinValue));
+        comando.Parameters.AddWithValue("@data",
+            processo.Data!.Value.ToDateTime(TimeOnly.MinValue));
         comando.Parameters.AddWithValue("@interessado", processo.Interessado);
         comando.Parameters.AddWithValue("@assunto", processo.Assunto);
         comando.Parameters.AddWithValue("@descricao", processo.Descricao);
         comando.Parameters.AddWithValue("@situacao", processo.Situacao);
+
+        comando.ExecuteNonQuery();
+    }
+
+    public Processo? ObterPorId(int id)
+    {
+        using var con = _conexao.GetConnection();
+
+        const string sql = @"SELECT id, numero_pro, data_pro,
+            interessado_pro, assunto_pro, descricao_pro, situacao_pro
+            FROM processos
+            WHERE id = @id";
+
+        using var comando = con.CreateCommand();
+        comando.CommandText = sql;
+        comando.Parameters.AddWithValue("@id", id);
+
+        using var leitor = comando.ExecuteReader();
+
+        if (!leitor.Read())
+        {
+            return null;
+        }
+
+        return new Processo
+        {
+            Id = leitor.GetInt32("id"),
+            Numero = leitor.GetString("numero_pro"),
+            Data = DateOnly.FromDateTime(leitor.GetDateTime("data_pro")),
+            Interessado = leitor.GetString("interessado_pro"),
+            Assunto = leitor.GetString("assunto_pro"),
+            Descricao = DAOHelper.GetString(leitor, "descricao_pro"),
+            Situacao = leitor.GetString("situacao_pro")
+        };
+    }
+
+    public void Atualizar(Processo processo)
+    {
+        using var con = _conexao.GetConnection();
+
+        const string sql = @"UPDATE processos
+            SET numero_pro = @numero,
+                data_pro = @data,
+                interessado_pro = @interessado,
+                assunto_pro = @assunto,
+                descricao_pro = @descricao,
+                situacao_pro = @situacao
+            WHERE id = @id";
+
+        using var comando = con.CreateCommand();
+        comando.CommandText = sql;
+
+        comando.Parameters.AddWithValue("@numero", processo.Numero);
+        comando.Parameters.AddWithValue("@data",
+            processo.Data!.Value.ToDateTime(TimeOnly.MinValue));
+        comando.Parameters.AddWithValue("@interessado", processo.Interessado);
+        comando.Parameters.AddWithValue("@assunto", processo.Assunto);
+        comando.Parameters.AddWithValue("@descricao", processo.Descricao);
+        comando.Parameters.AddWithValue("@situacao", processo.Situacao);
+        comando.Parameters.AddWithValue("@id", processo.Id);
 
         comando.ExecuteNonQuery();
     }
