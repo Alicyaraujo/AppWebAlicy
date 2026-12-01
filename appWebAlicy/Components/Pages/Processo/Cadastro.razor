@@ -1,139 +1,81 @@
-
-@page "/processos/cadastro"
-@page "/processos/editar/{Id:int}"
+@page "/processos/excluir/{Id:int}"
 @rendermode InteractiveServer
+@using appWebAlicy.DAO
 @using AppWebAlicy.Model
-@using Microsoft.AspNetCore.Components.Forms
-@inject ProcessoDAO ProcessoDao
-@inject NavigationManager Navigation
+@inject ProcessoDAO dao
+@inject NavigationManager NavigationManager
 
-<PageTitle>@(Id.HasValue ? "Editar Processo" : "Novo Processo")</PageTitle>
+<PageTitle>Excluir Processo - Sistema de Controle de Processos</PageTitle>
 
-<h2 class="fw-bold mb-4">
-    @(Id.HasValue ? "Editar Processo" : "Cadastro de Processo")
-</h2>
-
-@if (Id.HasValue && processoNaoEncontrado)
-{
-    <div class="alert alert-danger">
-        Processo não encontrado.
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Excluir Processo</h2>
     </div>
-    <a href="/processos" class="btn btn-secondary">Voltar</a>
+</div>
+
+@if (!processoEncontrado)
+{
+    <div class="alert alert-warning" role="alert">
+        Processo não encontrado.
+        <a href="/processos" class="alert-link">Voltar para a lista</a>
+    </div>
 }
 else
 {
-    <EditForm Model="@processo" OnValidSubmit="@Salvar">
-        <DataAnnotationsValidator />
-        <ValidationSummary />
-
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label for="numero" class="form-label">Número do processo</label>
-                <InputText id="numero" class="form-control" @bind-Value="processo.Numero" />
-                <ValidationMessage For="@(() => processo.Numero)" />
-            </div>
-
-            <div class="col-md-6">
-                <label for="data" class="form-label">Data</label>
-                <InputDate id="data" class="form-control" @bind-Value="processo.Data" />
-                <ValidationMessage For="@(() => processo.Data)" />
-            </div>
-
-            <div class="col-md-6">
-                <label for="interessado" class="form-label">Interessado</label>
-                <InputText id="interessado" class="form-control" @bind-Value="processo.Interessado" />
-                <ValidationMessage For="@(() => processo.Interessado)" />
-            </div>
-
-            <div class="col-md-6">
-                <label for="assunto" class="form-label">Assunto</label>
-                <InputText id="assunto" class="form-control" @bind-Value="processo.Assunto" />
-                <ValidationMessage For="@(() => processo.Assunto)" />
-            </div>
-
-            <div class="col-12">
-                <label for="descricao" class="form-label">Descrição</label>
-                <InputTextArea id="descricao" class="form-control" rows="5" @bind-Value="processo.Descricao" />
-                <ValidationMessage For="@(() => processo.Descricao)" />
-            </div>
-
-            <div class="col-md-6">
-                <label for="situacao" class="form-label">Situação</label>
-                <InputSelect id="situacao" class="form-select" @bind-Value="processo.Situacao">
-                    <option value="Aberto">Aberto</option>
-                    <option value="Em analise">Em analise</option>
-                    <option value="Pendente">Pendente</option>
-                    <option value="Concluido">Concluido</option>
-                    <option value="Arquivado">Arquivado</option>
-                </InputSelect>
-                <ValidationMessage For="@(() => processo.Situacao)" />
-            </div>
+    <div class="custom-table-card p-4">
+        <div class="alert alert-danger" role="alert">
+            Tem certeza de que deseja excluir este processo?
+            Esta ação não pode ser desfeita.
         </div>
 
-        @if (!string.IsNullOrWhiteSpace(mensagemErro))
-        {
-            <div class="alert alert-danger mt-3">@mensagemErro</div>
-        }
+        <dl class="row mb-4">
+            <dt class="col-sm-3">Número</dt>
+            <dd class="col-sm-9">@processo.Numero</dd>
 
-        <div class="mt-4 d-flex gap-2">
-            <button type="submit" class="btn btn-primary" disabled="@salvando">
-                @(salvando ? "Salvando..." : "Salvar")
+            <dt class="col-sm-3">Interessado</dt>
+            <dd class="col-sm-9">@processo.Interessado</dd>
+
+            <dt class="col-sm-3">Assunto</dt>
+            <dd class="col-sm-9">@processo.Assunto</dd>
+
+            <dt class="col-sm-3">Situação</dt>
+            <dd class="col-sm-9">@processo.Situacao</dd>
+        </dl>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-danger"
+                    @onclick="ConfirmarExclusao">
+                <i class="bi bi-trash"></i> Excluir
             </button>
-            <a href="/processos" class="btn btn-secondary">Cancelar</a>
+
+            <a href="/processos" class="btn btn-light border">
+                Cancelar
+            </a>
         </div>
-    </EditForm>
+    </div>
 }
 
 @code {
-    [Parameter]
-    public int? Id { get; set; }
-
     private Processo processo = new();
-    private bool salvando;
-    private bool processoNaoEncontrado;
-    private string mensagemErro = string.Empty;
+    private bool processoEncontrado = true;
+
+    [Parameter]
+    public int Id { get; set; }
 
     protected override void OnParametersSet()
     {
-        mensagemErro = string.Empty;
-        processoNaoEncontrado = false;
+        var processoCarregado = dao.ObterPorId(Id);
+        processoEncontrado = processoCarregado is not null;
 
-        if (Id.HasValue)
+        if (processoCarregado is not null)
         {
-            processo = ProcessoDao.ObterPorId(Id.Value);
-
-            if (processo == null)
-            {
-                processoNaoEncontrado = true;
-            }
-        }
-        else
-        {
-            processo = new Processo();
+            processo = processoCarregado;
         }
     }
 
-    private void Salvar()
+    private void ConfirmarExclusao()
     {
-        if (salvando)
-            return;
-
-        salvando = true;
-        mensagemErro = string.Empty;
-
-        try
-        {
-            if (Id.HasValue)
-                ProcessoDao.Atualizar(processo);
-            else
-                ProcessoDao.Inserir(processo);
-
-            Navigation.NavigateTo("/processos");
-        }
-        catch (Exception ex)
-        {
-            mensagemErro = $"Não foi possível salvar o processo: {ex.Message}";
-            salvando = false;
-        }
+        dao.Excluir(Id);
+        NavigationManager.NavigateTo("/processos");
     }
 }

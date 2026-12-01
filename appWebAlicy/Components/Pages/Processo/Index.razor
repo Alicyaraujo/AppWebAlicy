@@ -1,7 +1,7 @@
-
 @page "/processos"
 @rendermode InteractiveServer
 @using AppWebAlicy.Model
+@using appWebAlicy.DAO
 @inject ProcessoDAO ProcessoDao
 
 <PageTitle>Processos</PageTitle>
@@ -49,6 +49,7 @@ else
                     <th>Ações</th>
                 </tr>
             </thead>
+
             <tbody>
                 @foreach (var processo in processos)
                 {
@@ -58,19 +59,22 @@ else
                         <td>@processo.Interessado</td>
                         <td>@processo.Assunto</td>
                         <td>@processo.Situacao</td>
+
                         <td class="text-end">
                             <div class="btn-group btn-group-sm">
+
                                 <a href="@($"/processos/editar/{processo.Id}")"
-                                   class="btn btn-light border text-primary"
-                                   title="Editar">
+                                       class="btn btn-light border text-primary"
+                                       title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
 
-                                <a href="#"
-                                   class="btn btn-light border text-danger"
-                                   title="Excluir">
+                                <a href="@($"/processos/excluir/{processo.Id}")"
+                                       class="btn btn-light border text-danger"
+                                       title="Excluir">
                                     <i class="bi bi-trash"></i>
                                 </a>
+
                             </div>
                         </td>
                     </tr>
